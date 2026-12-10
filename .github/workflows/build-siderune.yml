@@ -1,0 +1,46 @@
+name: Build Siderune IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Extract native project
+        run: unzip -q Siderune-V0.4-Native.zip
+      - name: Build unsigned iPhone app
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild \
+            -project Siderune-V0.4-Native/Siderune.xcodeproj \
+            -scheme Siderune \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/siderune-build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY='' \
+            build
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/siderune-build/Build/Products/Release-iphoneos/Siderune.app"
+          test -f "$app/Siderune"
+          test -d "$app/PlugIns/SideruneFocus.appex"
+          test -f "$app/Web/index.html"
+          mkdir -p Payload
+          ditto "$app" Payload/Siderune.app
+          /usr/bin/zip -qry Siderune.ipa Payload
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Siderune-IPA
+          path: Siderune.ipa
+          if-no-files-found: error
+          retention-days: 7
