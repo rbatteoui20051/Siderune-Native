@@ -10,20 +10,20 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V1.0 native project
+      - name: Extract V1.1 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V1.0-Native*.zip)
+          archives=(Siderune-V1.1-Native*.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload exactly one Siderune-V1.0-Native ZIP to repository root.'
+            echo 'Upload exactly one Siderune-V1.1-Native ZIP to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V1.0-Native/Siderune.xcodeproj/project.pbxproj
+          test -f Siderune-V1.1-Native/Siderune.xcodeproj/project.pbxproj
       - name: Test timer and bridge
-        working-directory: Siderune-V1.0-Native
+        working-directory: Siderune-V1.1-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -33,17 +33,18 @@ jobs:
           node Tests/intelligence.test.cjs
           node Tests/ecosystem.test.cjs
           node Tests/life.test.cjs
+          node Tests/design.test.cjs
           { echo 'import Foundation'; sed -n '/^struct FocusTimerTransition {/,/^\/\/ LiveActivityIntent runs/{ /^\/\/ LiveActivityIntent runs/d; p; }' Shared/FocusAttributes.swift; cat Tests/focus-transition.test.swift; } > "$RUNNER_TEMP/siderune-transition.swift"
           swift "$RUNNER_TEMP/siderune-transition.swift"
       - name: Bundle app artwork (best effort)
-        working-directory: Siderune-V1.0-Native
+        working-directory: Siderune-V1.1-Native
         run: python3 Tools/fetch-icons.py
       - name: Build unsigned iPhone app
         run: |
           set -euo pipefail
           xcodebuild -version
           xcodebuild \
-            -project Siderune-V1.0-Native/Siderune.xcodeproj \
+            -project Siderune-V1.1-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -71,6 +72,8 @@ jobs:
           test -f "$app/Web/appicons/spotify.svg"
           test -f "$app/Web/life10.js"
           test -f "$app/Web/life10.css"
+          test -f "$app/Web/design11.js"
+          test -f "$app/Web/design11.css"
           test -f "$app/Web/ambient-rain.wav"
           test -f "$app/Web/ambient-brown.wav"
           mkdir -p Payload
@@ -79,7 +82,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V10
+          name: Siderune-IPA-V11
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
