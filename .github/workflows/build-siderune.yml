@@ -1,3 +1,67 @@
+name: Build Siderune IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Extract V1.9 native project
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=(Siderune-V1.9-Native*.zip)
+          if [[ ${#archives[@]} -ne 1 ]]; then
+            echo 'Upload exactly one Siderune-V1.9-Native ZIP to repository root.'
+            exit 1
+          fi
+          unzip -q "${archives[0]}"
+          test -f Siderune-V1.9-Native/Siderune.xcodeproj/project.pbxproj
+      - name: Test JavaScript (17 suites)
+        timeout-minutes: 5
+        working-directory: Siderune-V1.9-Native
+        run: |
+          set -euo pipefail
+          node Tests/bridge.test.cjs
+          node Tests/shield.test.cjs
+          node Tests/orbit.test.cjs
+          node Tests/glass.test.cjs
+          node Tests/intelligence.test.cjs
+          node Tests/ecosystem.test.cjs
+          node Tests/life.test.cjs
+          node Tests/design.test.cjs
+          node Tests/appearance.test.cjs
+          node Tests/flow.test.cjs
+          node Tests/synapse.test.cjs
+          node Tests/continuum.test.cjs
+          node Tests/aurora.test.cjs
+          node Tests/native17.test.cjs
+          node Tests/nexus18.test.cjs
+          node Tests/refinement19.test.cjs
+      - name: Native Swift diagnostics (bounded)
+        timeout-minutes: 17
+        working-directory: Siderune-V1.9-Native
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -u - <<'PYTHON'
+          import os, signal, subprocess, sys
+          from pathlib import Path
+          
+          tmp = Path(os.environ["RUNNER_TEMP"])
+          cache = tmp / "siderune-native-test-cache"
+          cache.mkdir(exist_ok=True)
+          
+          def run_bounded(command, seconds):
+              print("Running:", " ".join(map(str, command)), flush=True)
+              proc = subprocess.Popen(command, start_new_session=True)
+              try:
+                  result = proc.wait(timeout=seconds)
               except subprocess.TimeoutExpired:
                   try:
                       os.killpg(proc.pid, signal.SIGKILL)
