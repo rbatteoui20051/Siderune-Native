@@ -1,0 +1,65 @@
+name: Build Siderune IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Extract V0.5 native project
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=(Siderune-V0.5-Native*.zip)
+          if [[ ${#archives[@]} -ne 1 ]]; then
+            echo 'Upload exactly one Siderune-V0.5-Native ZIP to repository root.'
+            exit 1
+          fi
+          unzip -q "${archives[0]}"
+          test -f Siderune-V0.5-Native/Siderune.xcodeproj/project.pbxproj
+      - name: Test timer and bridge
+        working-directory: Siderune-V0.5-Native
+        run: |
+          set -euo pipefail
+          node Tests/bridge.test.cjs
+          node Tests/shield.test.cjs
+          { echo 'import Foundation'; sed -n '/^struct FocusTimerTransition {/,/^\/\/ LiveActivityIntent runs/{ /^\/\/ LiveActivityIntent runs/d; p; }' Shared/FocusAttributes.swift; cat Tests/focus-transition.test.swift; } > "$RUNNER_TEMP/siderune-transition.swift"
+          swift "$RUNNER_TEMP/siderune-transition.swift"
+      - name: Build unsigned iPhone app
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild \
+            -project Siderune-V0.5-Native/Siderune.xcodeproj \
+            -scheme Siderune \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/siderune-build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY='' \
+            build
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/siderune-build/Build/Products/Release-iphoneos/Siderune.app"
+          test -f "$app/Siderune"
+          test -d "$app/PlugIns/SideruneFocus.appex"
+          test -f "$app/Web/index.html"
+          test -f "$app/Web/shield05.js"
+          mkdir -p Payload
+          ditto "$app" Payload/Siderune.app
+          /usr/bin/zip -qry Siderune.ipa Payload
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Siderune-IPA-V05
+          path: Siderune.ipa
+          if-no-files-found: error
+          retention-days: 7
