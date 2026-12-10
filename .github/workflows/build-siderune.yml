@@ -10,20 +10,20 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V1.5 native project
+      - name: Extract V1.6 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V1.5-Native*.zip)
+          archives=(Siderune-V1.6-Native*.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload exactly one Siderune-V1.5-Native ZIP to repository root.'
+            echo 'Upload exactly one Siderune-V1.6-Native ZIP to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V1.5-Native/Siderune.xcodeproj/project.pbxproj
+          test -f Siderune-V1.6-Native/Siderune.xcodeproj/project.pbxproj
       - name: Test timer and bridge
-        working-directory: Siderune-V1.5-Native
+        working-directory: Siderune-V1.6-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -38,6 +38,7 @@ jobs:
           node Tests/flow.test.cjs
           node Tests/synapse.test.cjs
           node Tests/continuum.test.cjs
+          node Tests/aurora.test.cjs
           { echo 'import Foundation'; echo 'import CryptoKit'; sed -n '/^\/\/ BEGIN CONTINUUM ARCHIVE/,/^\/\/ END CONTINUUM ARCHIVE/p' App/SideruneApp.swift; cat Tests/continuum-archive.test.swift; } > "$RUNNER_TEMP/siderune-continuum.swift"
           swift "$RUNNER_TEMP/siderune-continuum.swift"
           { echo 'import Foundation'; sed -n '/^struct FocusPalette:/,/^struct FocusAttributes:/{ /^struct FocusAttributes:/d; p; }' Shared/FocusAttributes.swift; cat Tests/focus-palette.test.swift; } > "$RUNNER_TEMP/siderune-palette.swift"
@@ -49,14 +50,14 @@ jobs:
           { echo 'import Foundation'; sed -n '/^struct SynapseSnapshot14 {/,/^struct SynapseEntry14:/{ /^struct SynapseEntry14:/d; p; }' Widget/FocusWidget.swift; cat Tests/synapse-snapshot.test.swift; } > "$RUNNER_TEMP/siderune-synapse-widget.swift"
           swift "$RUNNER_TEMP/siderune-synapse-widget.swift"
       - name: Bundle app artwork (best effort)
-        working-directory: Siderune-V1.5-Native
+        working-directory: Siderune-V1.6-Native
         run: python3 Tools/fetch-icons.py
       - name: Build unsigned iPhone app
         run: |
           set -euo pipefail
           xcodebuild -version
           xcodebuild \
-            -project Siderune-V1.5-Native/Siderune.xcodeproj \
+            -project Siderune-V1.6-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -94,6 +95,8 @@ jobs:
           test -f "$app/Web/synapse14.css"
           test -f "$app/Web/continuum15.js"
           test -f "$app/Web/continuum15.css"
+          test -f "$app/Web/aurora16.js"
+          test -f "$app/Web/aurora16.css"
           test -f "$app/Web/ambient-wind13.wav"
           test -f "$app/Web/flow-chime.wav"
           test -f "$app/Web/flow-bell.wav"
@@ -106,7 +109,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V15
+          name: Siderune-IPA-V16
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
