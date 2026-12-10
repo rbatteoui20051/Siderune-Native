@@ -6,25 +6,25 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V2.0 native project
+      - name: Extract V2.1 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V2.0-Native*.zip)
+          archives=(Siderune-V2.1-Native*.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload exactly one Siderune-V2.0-Native ZIP to repository root.'
+            echo 'Upload exactly one Siderune-V2.1-Native ZIP to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V2.0-Native/Siderune.xcodeproj/project.pbxproj
-      - name: Test JavaScript (17 files)
+          test -f Siderune-V2.1-Native/Siderune.xcodeproj/project.pbxproj
+      - name: Test JavaScript (18 files)
         timeout-minutes: 5
-        working-directory: Siderune-V2.0-Native
+        working-directory: Siderune-V2.1-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -44,9 +44,10 @@ jobs:
           node Tests/nexus18.test.cjs
           node Tests/refinement19.test.cjs
           node Tests/universe20.test.cjs
+          node Tests/genesis21.test.cjs
       - name: Native Swift diagnostics (bounded)
-        timeout-minutes: 17
-        working-directory: Siderune-V2.0-Native
+        timeout-minutes: 20
+        working-directory: Siderune-V2.1-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -75,6 +76,7 @@ jobs:
               return result
           
           cases = [
+              ("genesis-cipher", "App/SideruneApp.swift", "// BEGIN GENESIS ENCRYPTION", "// END GENESIS ENCRYPTION", "genesis-cipher.test.swift", "import Foundation\nimport CryptoKit\nimport CommonCrypto", True),
               ("native17", "App/SideruneApp.swift", "struct NativeRecord17:", "@MainActor final class NativeWorkspaceModel17:", "native17-snapshot.test.swift", "import Foundation", False),
               ("continuum", "App/SideruneApp.swift", "// BEGIN CONTINUUM ARCHIVE", "// END CONTINUUM ARCHIVE", "continuum-archive.test.swift", "import Foundation\nimport CryptoKit", True),
               ("palette", "Shared/FocusAttributes.swift", "struct FocusPalette:", "struct FocusAttributes:", "focus-palette.test.swift", "import Foundation", False),
@@ -111,7 +113,7 @@ jobs:
           PYTHON
       - name: Bundle app artwork (best effort)
         timeout-minutes: 3
-        working-directory: Siderune-V2.0-Native
+        working-directory: Siderune-V2.1-Native
         run: python3 Tools/fetch-icons.py
       - name: Build unsigned iPhone app
         timeout-minutes: 20
@@ -119,7 +121,7 @@ jobs:
           set -euo pipefail
           xcodebuild -version
           xcodebuild \
-            -project Siderune-V2.0-Native/Siderune.xcodeproj \
+            -project Siderune-V2.1-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -166,6 +168,8 @@ jobs:
           test -f "$app/Web/refinement19.css"
           test -f "$app/Web/universe20.js"
           test -f "$app/Web/universe20.css"
+          test -f "$app/Web/genesis21.js"
+          test -f "$app/Web/genesis21.css"
           test -f "$app/Web/ambient-wind13.wav"
           test -f "$app/Web/flow-chime.wav"
           test -f "$app/Web/flow-bell.wav"
@@ -178,7 +182,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V20
+          name: Siderune-IPA-V21
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
