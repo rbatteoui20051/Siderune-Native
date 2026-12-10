@@ -11,7 +11,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
       - name: Extract native project
-        run: unzip -q Siderune-V0.4-Native (1).zip
+        run: unzip -q "Siderune-V0.4-Native (1).zip"
       - name: Build unsigned iPhone app
         run: |
           set -euo pipefail
