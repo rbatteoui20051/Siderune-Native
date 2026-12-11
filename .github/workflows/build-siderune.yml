@@ -15,9 +15,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V3.5-Native*.zip)
+          archives=(Siderune-V3.5-Native-Fixed.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload exactly one Siderune-V3.5-Native ZIP to repository root.'
+            echo 'Upload Siderune-V3.5-Native-Fixed.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
@@ -135,6 +135,7 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -version
+          set +e
           xcodebuild \
             -project Siderune-V3.5-Native/Siderune.xcodeproj \
             -scheme Siderune \
@@ -145,7 +146,21 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY='' \
-            build
+            build 2>&1 | tee "$RUNNER_TEMP/siderune-xcodebuild.log"
+          build_status=${PIPESTATUS[0]}
+          set -e
+          if [[ "$build_status" -ne 0 ]]; then
+            echo '=== Swift / Xcode compiler errors ==='
+            grep -n -C 3 -E 'error:|fatal error:|unable to type-check' "$RUNNER_TEMP/siderune-xcodebuild.log" || true
+            exit "$build_status"
+          fi
+      - name: Upload compiler log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Siderune-V35-compiler-log
+          path: ${{ runner.temp }}/siderune-xcodebuild.log
+          if-no-files-found: ignore
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
