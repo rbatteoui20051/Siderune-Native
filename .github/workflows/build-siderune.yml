@@ -10,21 +10,21 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V3.2 native project
+      - name: Extract V3.3 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V3.2-Native*.zip)
+          archives=(Siderune-V3.3-Native*.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload exactly one Siderune-V3.2-Native ZIP to repository root.'
+            echo 'Upload exactly one Siderune-V3.3-Native ZIP to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V3.2-Native/Siderune.xcodeproj/project.pbxproj
-      - name: Test JavaScript (29 files)
+          test -f Siderune-V3.3-Native/Siderune.xcodeproj/project.pbxproj
+      - name: Test JavaScript (30 files)
         timeout-minutes: 5
-        working-directory: Siderune-V3.2-Native
+        working-directory: Siderune-V3.3-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -56,9 +56,10 @@ jobs:
           node Tests/infinity30.test.cjs
           node Tests/clarity31.test.cjs
           node Tests/fluid32.test.cjs
+          node Tests/neural33.test.cjs
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
-        working-directory: Siderune-V3.2-Native
+        working-directory: Siderune-V3.3-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -125,7 +126,7 @@ jobs:
           PYTHON
       - name: Bundle app artwork (best effort)
         timeout-minutes: 3
-        working-directory: Siderune-V3.2-Native
+        working-directory: Siderune-V3.3-Native
         run: python3 Tools/fetch-icons.py
       - name: Build unsigned iPhone app
         timeout-minutes: 20
@@ -133,7 +134,7 @@ jobs:
           set -euo pipefail
           xcodebuild -version
           xcodebuild \
-            -project Siderune-V3.2-Native/Siderune.xcodeproj \
+            -project Siderune-V3.3-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -204,6 +205,8 @@ jobs:
           test -f "$app/Web/clarity31.css"
           test -f "$app/Web/fluid32.js"
           test -f "$app/Web/fluid32.css"
+          test -f "$app/Web/neural33.js"
+          test -f "$app/Web/neural33.css"
           test -f "$app/Web/ambient-wind13.wav"
           test -f "$app/Web/flow-chime.wav"
           test -f "$app/Web/flow-bell.wav"
@@ -216,7 +219,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V32
+          name: Siderune-IPA-V33
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
