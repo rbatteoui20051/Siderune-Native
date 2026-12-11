@@ -10,21 +10,21 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V4.1.3 native project
+      - name: Extract V4.1.4 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V4.1.3-Native.zip)
+          archives=(Siderune-V4.1.4-Native.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V4.1.3-Native.zip to repository root.'
+            echo 'Upload Siderune-V4.1.4-Native.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V4.1.3-Native/Siderune.xcodeproj/project.pbxproj
-      - name: Test JavaScript (42 files)
+          test -f Siderune-V4.1.4-Native/Siderune.xcodeproj/project.pbxproj
+      - name: Test JavaScript (43 files)
         timeout-minutes: 5
-        working-directory: Siderune-V4.1.3-Native
+        working-directory: Siderune-V4.1.4-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -69,9 +69,10 @@ jobs:
           node Tests/reminders411.test.cjs
           node Tests/daily412.test.cjs
           node Tests/appearance413.test.cjs
+          node Tests/fluid414.test.cjs
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
-        working-directory: Siderune-V4.1.3-Native
+        working-directory: Siderune-V4.1.4-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -138,7 +139,7 @@ jobs:
           PYTHON
       - name: Bundle app artwork (best effort)
         timeout-minutes: 3
-        working-directory: Siderune-V4.1.3-Native
+        working-directory: Siderune-V4.1.4-Native
         run: python3 Tools/fetch-icons.py
       - name: Build unsigned iPhone app
         timeout-minutes: 20
@@ -147,7 +148,7 @@ jobs:
           xcodebuild -version
           set +e
           xcodebuild \
-            -project Siderune-V4.1.3-Native/Siderune.xcodeproj \
+            -project Siderune-V4.1.4-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -168,7 +169,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V413-compiler-log
+          name: Siderune-V414-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -181,6 +182,8 @@ jobs:
           test -f "$app/Web/appearance413.js"
           test -f "$app/Web/appearance413-data.js"
           test -f "$app/Web/appearance413.css"
+          test -f "$app/Web/fluid414.js"
+          test -f "$app/Web/fluid414.css"
           python3 - "$app" <<'PYICONS'
           import sys, plistlib
           from pathlib import Path
@@ -273,7 +276,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V413
+          name: Siderune-IPA-V414
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
