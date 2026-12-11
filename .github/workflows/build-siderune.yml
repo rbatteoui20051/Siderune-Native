@@ -15,9 +15,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V3.5-Native-Fixed.zip)
+          archives=(Siderune-V3.5-Native-Fixed2.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V3.5-Native-Fixed.zip to repository root.'
+            echo 'Upload Siderune-V3.5-Native-Fixed2.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
