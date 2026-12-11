@@ -15,14 +15,14 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V4.0-Native.zip)
+          archives=(Siderune-V4.0-Theme-Hotfix.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V4.0-Native.zip to repository root.'
+            echo 'Upload Siderune-V4.0-Theme-Hotfix.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
           test -f Siderune-V4.0-Native/Siderune.xcodeproj/project.pbxproj
-      - name: Test JavaScript (37 files)
+      - name: Test JavaScript (38 files)
         timeout-minutes: 5
         working-directory: Siderune-V4.0-Native
         run: |
@@ -64,6 +64,7 @@ jobs:
           node Tests/harmony38.test.cjs
           node Tests/ease39.test.cjs
           node Tests/odyssey40.test.cjs
+          node Tests/heat-theme40.test.cjs
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
         working-directory: Siderune-V4.0-Native
@@ -163,7 +164,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V40-compiler-log
+          name: Siderune-V40-Theme-Hotfix-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -253,7 +254,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V40
+          name: Siderune-IPA-V40-Theme-Hotfix
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
