@@ -1,4 +1,4 @@
-name: Build Siderune IPA
+name: Build Siderune IPA (4955 Hotfix 1)
 on:
   workflow_dispatch:
 permissions:
@@ -15,9 +15,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V4.9.5.5-Native.zip)
+          archives=(Siderune-V4.9.5.5-Hotfix1.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V4.9.5.5-Native.zip to repository root.'
+            echo 'Upload Siderune-V4.9.5.5-Hotfix1.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
@@ -103,6 +103,9 @@ jobs:
           node Tests/echo490.test.cjs
           node Tests/ascension495.test.cjs
           node Tests/nativeonly4955.test.cjs
+      - name: Task editor compiler regression
+        working-directory: Siderune-V4.9.5.5-Native
+        run: python3 Tests/task-editor4955-hotfix.py
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
         working-directory: Siderune-V4.9.5.5-Native
@@ -202,7 +205,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V495-compiler-log
+          name: Siderune-V4955-Hotfix1-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -366,7 +369,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V4955
+          name: Siderune-IPA-V4955-Hotfix1
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
