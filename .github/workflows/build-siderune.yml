@@ -1,4 +1,4 @@
-name: Build Siderune IPA (5600 Nexus)
+name: Build Siderune IPA (5800 Eternity)
 on:
   workflow_dispatch:
 permissions:
@@ -6,139 +6,72 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 50
+    timeout-minutes: 65
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V5.6 native project
+      - name: Extract V5.8 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V5.6-Native.zip)
+          archives=(Siderune-V5.8-Native.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V5.6-Native.zip to repository root.'
+            echo 'Upload Siderune-V5.8-Native.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V5.6-Native/Siderune.xcodeproj/project.pbxproj
-      - name: Test JavaScript (78 files)
+          test -f Siderune-V5.8-Native/Siderune.xcodeproj/project.pbxproj
+      - name: Audit release source and assets
+        working-directory: Siderune-V5.8-Native
+        run: python3 Tests/eternity580-release-audit.py
+      - name: Test all JavaScript regression suites
         timeout-minutes: 5
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
+        shell: bash
         run: |
           set -euo pipefail
-          node Tests/bridge.test.cjs
-          node Tests/shield.test.cjs
-          node Tests/orbit.test.cjs
-          node Tests/glass.test.cjs
-          node Tests/intelligence.test.cjs
-          node Tests/ecosystem.test.cjs
-          node Tests/life.test.cjs
-          node Tests/design.test.cjs
-          node Tests/appearance.test.cjs
-          node Tests/flow.test.cjs
-          node Tests/synapse.test.cjs
-          node Tests/continuum.test.cjs
-          node Tests/aurora.test.cjs
-          node Tests/native17.test.cjs
-          node Tests/nexus18.test.cjs
-          node Tests/refinement19.test.cjs
-          node Tests/universe20.test.cjs
-          node Tests/genesis21.test.cjs
-          node Tests/chronos22.test.cjs
-          node Tests/mnemosyne23.test.cjs
-          node Tests/sentinel24.test.cjs
-          node Tests/ascension25.test.cjs
-          node Tests/oracle26.test.cjs
-          node Tests/elysium27.test.cjs
-          node Tests/polymath28.test.cjs
-          node Tests/singularity29.test.cjs
-          node Tests/infinity30.test.cjs
-          node Tests/clarity31.test.cjs
-          node Tests/fluid32.test.cjs
-          node Tests/neural33.test.cjs
-          node Tests/academia34.test.cjs
-          node Tests/dimension35.test.cjs
-          node Tests/ecosystem36.test.cjs
-          node Tests/architect37.test.cjs
-          node Tests/harmony38.test.cjs
-          node Tests/ease39.test.cjs
-          node Tests/odyssey40.test.cjs
-          node Tests/heat-theme40.test.cjs
-          node Tests/final41.test.cjs
-          node Tests/reminders411.test.cjs
-          node Tests/daily412.test.cjs
-          node Tests/appearance413.test.cjs
-          node Tests/fluid414.test.cjs
-          node Tests/rune415.test.cjs
-          node Tests/pure416.test.cjs
-          node Tests/space417.test.cjs
-          node Tests/nativefeel418.test.cjs
-          node Tests/living419.test.cjs
-          node Tests/one42.test.cjs
-          node Tests/finish421.test.cjs
-          node Tests/focus422.test.cjs
-          node Tests/clarity423.test.cjs
-          node Tests/alive424.test.cjs
-          node Tests/space425.test.cjs
-          node Tests/mind426.test.cjs
-          node Tests/life427.test.cjs
-          node Tests/connect428.test.cjs
-          node Tests/polish429.test.cjs
-          node Tests/horizon430.test.cjs
-          node Tests/clear431.test.cjs
-          node Tests/touch432.test.cjs
-          node Tests/native433.test.cjs
-          node Tests/ease434.test.cjs
-          node Tests/refine435.test.cjs
-          node Tests/sense436.test.cjs
-          node Tests/canvas437.test.cjs
-          node Tests/rhythm438.test.cjs
-          node Tests/harmony439.test.cjs
-          node Tests/pure440.test.cjs
-          node Tests/universe450.test.cjs
-          node Tests/genesis460.test.cjs
-          node Tests/chronicle470.test.cjs
-          node Tests/dreamscape480.test.cjs
-          node Tests/echo490.test.cjs
-          node Tests/ascension495.test.cjs
-          node Tests/nativeonly4955.test.cjs
-          node Tests/infinity500.test.cjs
-          node Tests/celestial550.test.cjs
+          shopt -s nullglob
+          tests=(Tests/*.test.cjs)
+          test "${#tests[@]}" -ge 79
+          for test_file in "${tests[@]}"; do
+            echo "Running $test_file"
+            node "$test_file"
+          done
       - name: Task editor compiler regression
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
         run: python3 Tests/task-editor4955-hotfix.py
       - name: Oracle command and snapshot compiler regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
         run: python3 Tests/oracle510-diagnostic.py
       - name: Timer compiler regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
         run: python3 Tests/timer510-hotfix.py
       - name: Harmony native services diagnostics
         timeout-minutes: 5
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
         run: python3 Tests/harmony520-diagnostic.py
       - name: Rune language settings regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
         run: python3 Tests/rune530-regression.py
       - name: Global app language regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
         run: python3 Tests/app-language530-regression.py
       - name: Harmony reliability regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
         run: python3 Tests/harmony540-regression.py
       - name: Nexus shortcut and task export diagnostics
         timeout-minutes: 5
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
         run: python3 Tests/nexus560-regression.py
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
-        working-directory: Siderune-V5.6-Native
+        working-directory: Siderune-V5.8-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -211,7 +144,7 @@ jobs:
           xcodebuild -version
           set +e
           xcodebuild \
-            -project Siderune-V5.6-Native/Siderune.xcodeproj \
+            -project Siderune-V5.8-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -232,7 +165,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V5600-compiler-log
+          name: Siderune-V5800-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -401,9 +334,12 @@ jobs:
           import plistlib, subprocess
           app = Path('Payload/Siderune.app')
           bundles = [app, *sorted((app/'PlugIns').glob('*.appex'))]
-          assert len(bundles) >= 2, 'Missing widget extension'
-          for bundle in bundles:
+          assert len(bundles) == 2, 'Expected app and its existing widget extension'
+          expected = ['com.siderune.personal.app', 'com.siderune.personal.app.focus']
+          for bundle, identifier in zip(bundles, expected):
               info = plistlib.loads((bundle/'Info.plist').read_bytes())
+              assert info['CFBundleIdentifier'] == identifier, f'Unexpected bundle ID: {bundle}'
+              assert info['CFBundleShortVersionString'] == '5.8' and info['CFBundleVersion'] == '5800', f'Incorrect release metadata: {bundle}'
               binary = bundle/info['CFBundleExecutable']
               assert binary.is_file() and binary.stat().st_size > 0, f'Missing binary: {binary}'
               subprocess.run(['xcrun', 'lipo', str(binary), '-verify_arch', 'arm64'], check=True)
@@ -433,7 +369,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V5600
+          name: Siderune-IPA-V5800
           path: Siderune.ipa
           compression-level: 0
           if-no-files-found: error
