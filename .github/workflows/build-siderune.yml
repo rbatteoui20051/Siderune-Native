@@ -1,4 +1,4 @@
-name: Build Siderune IPA (5000 Infinity)
+name: Build Siderune IPA (5001 Rune)
 on:
   workflow_dispatch:
 permissions:
@@ -10,21 +10,21 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V5.0 native project
+      - name: Extract V5.0.1 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V5.0-Native.zip)
+          archives=(Siderune-V5.0.1-Native.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V5.0-Native.zip to repository root.'
+            echo 'Upload Siderune-V5.0.1-Native.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V5.0-Native/Siderune.xcodeproj/project.pbxproj
+          test -f Siderune-V5.0.1-Native/Siderune.xcodeproj/project.pbxproj
       - name: Test JavaScript (77 files)
         timeout-minutes: 5
-        working-directory: Siderune-V5.0-Native
+        working-directory: Siderune-V5.0.1-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -105,11 +105,11 @@ jobs:
           node Tests/nativeonly4955.test.cjs
           node Tests/infinity500.test.cjs
       - name: Task editor compiler regression
-        working-directory: Siderune-V5.0-Native
+        working-directory: Siderune-V5.0.1-Native
         run: python3 Tests/task-editor4955-hotfix.py
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
-        working-directory: Siderune-V5.0-Native
+        working-directory: Siderune-V5.0.1-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -182,7 +182,7 @@ jobs:
           xcodebuild -version
           set +e
           xcodebuild \
-            -project Siderune-V5.0-Native/Siderune.xcodeproj \
+            -project Siderune-V5.0.1-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -203,7 +203,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V5000-compiler-log
+          name: Siderune-V5001-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -367,7 +367,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V5000
+          name: Siderune-IPA-V5001
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
