@@ -10,21 +10,21 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V4.3.6 native project
+      - name: Extract V4.3.7 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V4.3.6-Native.zip)
+          archives=(Siderune-V4.3.7-Native.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V4.3.6-Native.zip to repository root.'
+            echo 'Upload Siderune-V4.3.7-Native.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V4.3.6-Native/Siderune.xcodeproj/project.pbxproj
-      - name: Test JavaScript (63 files)
+          test -f Siderune-V4.3.7-Native/Siderune.xcodeproj/project.pbxproj
+      - name: Test JavaScript (66 files)
         timeout-minutes: 5
-        working-directory: Siderune-V4.3.6-Native
+        working-directory: Siderune-V4.3.7-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -92,9 +92,10 @@ jobs:
           node Tests/ease434.test.cjs
           node Tests/refine435.test.cjs
           node Tests/sense436.test.cjs
+          node Tests/canvas437.test.cjs
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
-        working-directory: Siderune-V4.3.6-Native
+        working-directory: Siderune-V4.3.7-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -161,7 +162,7 @@ jobs:
           PYTHON
       - name: Bundle app artwork (best effort)
         timeout-minutes: 3
-        working-directory: Siderune-V4.3.6-Native
+        working-directory: Siderune-V4.3.7-Native
         run: python3 Tools/fetch-icons.py
       - name: Build unsigned iPhone app
         timeout-minutes: 20
@@ -170,7 +171,7 @@ jobs:
           xcodebuild -version
           set +e
           xcodebuild \
-            -project Siderune-V4.3.6-Native/Siderune.xcodeproj \
+            -project Siderune-V4.3.7-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -191,7 +192,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V436-compiler-log
+          name: Siderune-V437-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -224,6 +225,10 @@ jobs:
           icons = plist.get('CFBundleIcons',{}).get('CFBundleAlternateIcons',{})
           missing = ['AppIcon413'+n for n in names if 'AppIcon413'+n not in icons]
           assert not missing, f'Missing compiled alternate icon registrations: {missing}'
+          canvas = ['abyss','sakuraDream','cosmicDream','enchanted','pixelWorld','obsidian','cafe','auroraNight','candy','dunes']
+          for name in canvas:
+              assert (app / 'Web' / 'canvas-art437' / (name+'.svg')).is_file(), name
+              assert 'AppIcon437'+name[0].upper()+name[1:] in icons, name
           PYICONS
           test -f "$app/Web/shield05.js"
           test -f "$app/Web/orbit06.js"
@@ -257,6 +262,8 @@ jobs:
           test -f "$app/Web/refine435.css"
           test -f "$app/Web/sense436.js"
           test -f "$app/Web/sense436.css"
+          test -f "$app/Web/canvas437.js"
+          test -f "$app/Web/canvas437.css"
           test -f "$app/Web/nexus18.js"
           test -f "$app/Web/nexus18.css"
           test -f "$app/Web/refinement19.js"
@@ -317,7 +324,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V436
+          name: Siderune-IPA-V437
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
