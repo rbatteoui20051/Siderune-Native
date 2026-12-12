@@ -1,4 +1,4 @@
-name: Build Siderune IPA (4955 Hotfix 1)
+name: Build Siderune IPA (5000 Infinity)
 on:
   workflow_dispatch:
 permissions:
@@ -10,21 +10,21 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V4.9.5.5 native project
+      - name: Extract V5.0 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V4.9.5.5-Hotfix1.zip)
+          archives=(Siderune-V5.0-Native.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V4.9.5.5-Hotfix1.zip to repository root.'
+            echo 'Upload Siderune-V5.0-Native.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V4.9.5.5-Native/Siderune.xcodeproj/project.pbxproj
-      - name: Test JavaScript (76 files)
+          test -f Siderune-V5.0-Native/Siderune.xcodeproj/project.pbxproj
+      - name: Test JavaScript (77 files)
         timeout-minutes: 5
-        working-directory: Siderune-V4.9.5.5-Native
+        working-directory: Siderune-V5.0-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -103,12 +103,13 @@ jobs:
           node Tests/echo490.test.cjs
           node Tests/ascension495.test.cjs
           node Tests/nativeonly4955.test.cjs
+          node Tests/infinity500.test.cjs
       - name: Task editor compiler regression
-        working-directory: Siderune-V4.9.5.5-Native
+        working-directory: Siderune-V5.0-Native
         run: python3 Tests/task-editor4955-hotfix.py
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
-        working-directory: Siderune-V4.9.5.5-Native
+        working-directory: Siderune-V5.0-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -172,11 +173,8 @@ jobs:
               summary.write("Passed: " + (", ".join(passed) or "none") + "\n\n")
               summary.write("Timed out (not verified): " + (", ".join(timed_out) or "none") + "\n")
           print(f"Native diagnostics: {len(passed)} passed, {len(timed_out)} timed out.", flush=True)
+          if timed_out: raise SystemExit("Native diagnostics timed out; release blocked.")
           PYTHON
-      - name: Bundle app artwork (best effort)
-        timeout-minutes: 3
-        working-directory: Siderune-V4.9.5.5-Native
-        run: python3 Tools/fetch-icons.py
       - name: Build unsigned iPhone app
         timeout-minutes: 20
         run: |
@@ -184,7 +182,7 @@ jobs:
           xcodebuild -version
           set +e
           xcodebuild \
-            -project Siderune-V4.9.5.5-Native/Siderune.xcodeproj \
+            -project Siderune-V5.0-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -205,7 +203,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V4955-Hotfix1-compiler-log
+          name: Siderune-V5000-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -369,7 +367,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V4955-Hotfix1
+          name: Siderune-IPA-V5000
           path: Siderune.ipa
           if-no-files-found: error
           retention-days: 7
