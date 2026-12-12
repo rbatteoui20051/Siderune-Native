@@ -1,4 +1,4 @@
-name: Build Siderune IPA (5100 Oracle Hotfix 2 (Startup))
+name: Build Siderune IPA (5200 Harmony)
 on:
   workflow_dispatch:
 permissions:
@@ -10,21 +10,21 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V5.1 native project
+      - name: Extract V5.2 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V5.1-Hotfix2.zip)
+          archives=(Siderune-V5.2-Native.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V5.1-Hotfix2.zip to repository root.'
+            echo 'Upload Siderune-V5.2-Native.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V5.1-Hotfix2/Siderune.xcodeproj/project.pbxproj
+          test -f Siderune-V5.2-Native/Siderune.xcodeproj/project.pbxproj
       - name: Test JavaScript (77 files)
         timeout-minutes: 5
-        working-directory: Siderune-V5.1-Hotfix2
+        working-directory: Siderune-V5.2-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -105,19 +105,23 @@ jobs:
           node Tests/nativeonly4955.test.cjs
           node Tests/infinity500.test.cjs
       - name: Task editor compiler regression
-        working-directory: Siderune-V5.1-Hotfix2
+        working-directory: Siderune-V5.2-Native
         run: python3 Tests/task-editor4955-hotfix.py
       - name: Oracle command and snapshot compiler regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.1-Hotfix2
+        working-directory: Siderune-V5.2-Native
         run: python3 Tests/oracle510-diagnostic.py
       - name: Timer compiler regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.1-Hotfix2
+        working-directory: Siderune-V5.2-Native
         run: python3 Tests/timer510-hotfix.py
+      - name: Harmony native services diagnostics
+        timeout-minutes: 5
+        working-directory: Siderune-V5.2-Native
+        run: python3 Tests/harmony520-diagnostic.py
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
-        working-directory: Siderune-V5.1-Hotfix2
+        working-directory: Siderune-V5.2-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -190,7 +194,7 @@ jobs:
           xcodebuild -version
           set +e
           xcodebuild \
-            -project Siderune-V5.1-Hotfix2/Siderune.xcodeproj \
+            -project Siderune-V5.2-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -211,7 +215,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V5100-Hotfix2-compiler-log
+          name: Siderune-V5200-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -412,7 +416,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V5100-Hotfix2
+          name: Siderune-IPA-V5200
           path: Siderune.ipa
           compression-level: 0
           if-no-files-found: error
