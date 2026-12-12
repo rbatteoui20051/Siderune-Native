@@ -1,4 +1,4 @@
-name: Build Siderune IPA (5400 Harmony)
+name: Build Siderune IPA (5500 Celestial)
 on:
   workflow_dispatch:
 permissions:
@@ -10,21 +10,21 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V5.4 native project
+      - name: Extract V5.5 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V5.4-Native.zip)
+          archives=(Siderune-V5.5-Native.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V5.4-Native.zip to repository root.'
+            echo 'Upload Siderune-V5.5-Native.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V5.4-Native/Siderune.xcodeproj/project.pbxproj
-      - name: Test JavaScript (77 files)
+          test -f Siderune-V5.5-Native/Siderune.xcodeproj/project.pbxproj
+      - name: Test JavaScript (78 files)
         timeout-minutes: 5
-        working-directory: Siderune-V5.4-Native
+        working-directory: Siderune-V5.5-Native
         run: |
           set -euo pipefail
           node Tests/bridge.test.cjs
@@ -104,36 +104,37 @@ jobs:
           node Tests/ascension495.test.cjs
           node Tests/nativeonly4955.test.cjs
           node Tests/infinity500.test.cjs
+          node Tests/celestial550.test.cjs
       - name: Task editor compiler regression
-        working-directory: Siderune-V5.4-Native
+        working-directory: Siderune-V5.5-Native
         run: python3 Tests/task-editor4955-hotfix.py
       - name: Oracle command and snapshot compiler regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.4-Native
+        working-directory: Siderune-V5.5-Native
         run: python3 Tests/oracle510-diagnostic.py
       - name: Timer compiler regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.4-Native
+        working-directory: Siderune-V5.5-Native
         run: python3 Tests/timer510-hotfix.py
       - name: Harmony native services diagnostics
         timeout-minutes: 5
-        working-directory: Siderune-V5.4-Native
+        working-directory: Siderune-V5.5-Native
         run: python3 Tests/harmony520-diagnostic.py
       - name: Rune language settings regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.4-Native
+        working-directory: Siderune-V5.5-Native
         run: python3 Tests/rune530-regression.py
       - name: Global app language regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.4-Native
+        working-directory: Siderune-V5.5-Native
         run: python3 Tests/app-language530-regression.py
       - name: Harmony reliability regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.4-Native
+        working-directory: Siderune-V5.5-Native
         run: python3 Tests/harmony540-regression.py
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
-        working-directory: Siderune-V5.4-Native
+        working-directory: Siderune-V5.5-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -206,7 +207,7 @@ jobs:
           xcodebuild -version
           set +e
           xcodebuild \
-            -project Siderune-V5.4-Native/Siderune.xcodeproj \
+            -project Siderune-V5.5-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -227,7 +228,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V5400-compiler-log
+          name: Siderune-V5500-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -428,7 +429,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V5400
+          name: Siderune-IPA-V5500
           path: Siderune.ipa
           compression-level: 0
           if-no-files-found: error
