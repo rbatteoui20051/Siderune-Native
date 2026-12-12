@@ -1,4 +1,4 @@
-name: Build Siderune IPA (5001 Rune)
+name: Build Siderune IPA (5001 Rune Packaging Hotfix)
 on:
   workflow_dispatch:
 permissions:
@@ -361,13 +361,51 @@ jobs:
           test -f "$app/Web/flow-soft.wav"
           test -f "$app/Web/ambient-rain.wav"
           test -f "$app/Web/ambient-brown.wav"
+          # Keep the compiled bundle intact; only change the ZIP encoding.
+          # Some Sideloadly versions fail to decode deflated executable entries.
+          rm -rf Payload
+          rm -f Siderune.ipa
           mkdir -p Payload
           ditto "$app" Payload/Siderune.app
-          /usr/bin/zip -qry Siderune.ipa Payload
+          python3 - <<'PYCHECK'
+          from pathlib import Path
+          import plistlib, subprocess
+          app = Path('Payload/Siderune.app')
+          bundles = [app, *sorted((app/'PlugIns').glob('*.appex'))]
+          assert len(bundles) >= 2, 'Missing widget extension'
+          for bundle in bundles:
+              info = plistlib.loads((bundle/'Info.plist').read_bytes())
+              binary = bundle/info['CFBundleExecutable']
+              assert binary.is_file() and binary.stat().st_size > 0, f'Missing binary: {binary}'
+              subprocess.run(['xcrun', 'lipo', '-verify_arch', 'arm64', str(binary)], check=True)
+              subprocess.run(['/usr/bin/file', str(binary)], check=True)
+          PYCHECK
+          # ZIP method 0 (stored), including the main and extension binaries.
+          /usr/bin/zip -0 -qry Siderune.ipa Payload
+          /usr/bin/unzip -tq Siderune.ipa
+          python3 - <<'PYIPA'
+          import zipfile, plistlib, hashlib
+          from pathlib import Path
+          with zipfile.ZipFile('Siderune.ipa') as z:
+              assert z.testzip() is None, 'IPA CRC failure'
+              names = z.namelist()
+              assert len(names) == len(set(names)), 'Duplicate archive entries'
+              assert all(n.startswith('Payload/') for n in names), 'Unexpected IPA root'
+              assert all(i.compress_type == zipfile.ZIP_STORED for i in z.infolist()), 'Unexpected ZIP compression'
+              app = Path('Payload/Siderune.app')
+              for bundle in [app, *sorted((app/'PlugIns').glob('*.appex'))]:
+                  info = plistlib.loads(z.read(str(bundle/'Info.plist')))
+                  binary = bundle/info['CFBundleExecutable']
+                  for path in (bundle/'Info.plist', binary):
+                      assert z.read(str(path)) == path.read_bytes(), f'Byte mismatch: {path}'
+                  print('Verified:', binary, hashlib.sha256(binary.read_bytes()).hexdigest())
+          print('IPA verified: stored ZIP entries, CRCs, bundle paths and executable bytes.')
+          PYIPA
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V5001
+          name: Siderune-IPA-V5001-Packaging-Hotfix
           path: Siderune.ipa
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
