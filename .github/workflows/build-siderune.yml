@@ -1,4 +1,4 @@
-name: Build Siderune IPA (5001 Rune Packaging Hotfix)
+name: Build Siderune IPA (5001 Rune Packaging Hotfix 2)
 on:
   workflow_dispatch:
 permissions:
@@ -377,7 +377,7 @@ jobs:
               info = plistlib.loads((bundle/'Info.plist').read_bytes())
               binary = bundle/info['CFBundleExecutable']
               assert binary.is_file() and binary.stat().st_size > 0, f'Missing binary: {binary}'
-              subprocess.run(['xcrun', 'lipo', '-verify_arch', 'arm64', str(binary)], check=True)
+              subprocess.run(['xcrun', 'lipo', str(binary), '-verify_arch', 'arm64'], check=True)
               subprocess.run(['/usr/bin/file', str(binary)], check=True)
           PYCHECK
           # ZIP method 0 (stored), including the main and extension binaries.
@@ -404,7 +404,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V5001-Packaging-Hotfix
+          name: Siderune-IPA-V5001-Packaging-Hotfix2
           path: Siderune.ipa
           compression-level: 0
           if-no-files-found: error
