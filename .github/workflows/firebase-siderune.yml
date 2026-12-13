@@ -1,4 +1,4 @@
-name: Prepare Siderune Firebase XCTest (5901 Aegis)
+name: Prepare Siderune Firebase XCTest (5901 Aegis Hotfix 1)
 on:
   workflow_dispatch:
 permissions:
@@ -68,7 +68,8 @@ jobs:
           runner = device/'SideruneUITests-Runner.app'
           widget = app/'PlugIns/SideruneFocus.appex'
           test = runner/'PlugIns/SideruneUITests.xctest'
-          for bundle in (app, runner, widget, test):
+          standalone_widget = device/'SideruneFocus.appex'
+          for bundle in (app, runner, widget, test, standalone_widget):
               if not bundle.is_dir(): raise SystemExit(f'Missing required bundle: {bundle}')
           def info(bundle): return plistlib.loads((bundle/'Info.plist').read_bytes())
           for bundle, identifier in ((app,'com.siderune.personal.app'),(widget,'com.siderune.personal.app.focus')):
@@ -76,7 +77,7 @@ jobs:
               for key,value in [('CFBundleIdentifier',identifier),('CFBundleShortVersionString','5.9.1'),('CFBundleVersion','5901')]:
                   if d.get(key)!=value: raise SystemExit(f'{bundle.name}: {key}={d.get(key)!r}, expected {value}')
               if not (bundle/'PrivacyInfo.xcprivacy').is_file(): raise SystemExit(f'Missing privacy manifest: {bundle}')
-          for bundle in (app, runner, widget, test):
+          for bundle in (app, runner, widget, test, standalone_widget):
               exe = bundle/info(bundle)['CFBundleExecutable']
               arch = subprocess.check_output(['lipo','-archs',str(exe)],text=True).split()
               platform = subprocess.check_output(['xcrun','vtool','-show-build',str(exe)],text=True)
@@ -101,17 +102,37 @@ jobs:
                   raise SystemExit('Unexpected test selection; expected all six tests')
               if not d.get('IsUITestBundle'): raise SystemExit('Expected an XCTest UI test bundle')
               print('Test bundle:',d['TestBundlePath'])
+              for dep in d.get('DependentProductPaths',[]):
+                  if not dep.startswith('__TESTROOT__/'):
+                      raise SystemExit(f'Unexpected dependent product location: {dep}')
+                  path = products/dep.removeprefix('__TESTROOT__/')
+                  if not path.exists(): raise SystemExit(f'Missing dependent product: {path}')
+                  print('Dependent product:',path.name)
           print('Test configuration:',run.name)
           # A local ad hoc signature is not a provisioning profile and cannot authorize installation.
           # Firebase must accept and re-sign the package itself; this is an experimental probe only.
           # Sign inside-out; no private keys, profiles, Apple credentials or special entitlements.
-          for root in (app, runner):
+          for root in (standalone_widget, app, runner):
               nested = [p for p in root.rglob('*') if not p.is_symlink() and ((p.is_dir() and p.suffix in {'.framework','.appex','.xctest','.app','.xpc'}) or (p.is_file() and p.suffix=='.dylib'))]
               for code in sorted(nested,key=lambda p:len(p.parts),reverse=True)+[root]:
                   subprocess.run(['codesign','--force','--sign','-','--timestamp=none',str(code)],check=True)
               subprocess.run(['codesign','--verify','--deep','--strict','--verbose=2',str(root)],check=True)
               subprocess.run(['codesign','-dv','--verbose=2',str(root)],check=True)
-          print('Local bundle checks passed. Firebase acceptance and execution are NOT verified.')
+          # Verify each independently referenced bundle, including the standalone extension.
+          for bundle in (app, widget, standalone_widget, runner, test):
+              subprocess.run(['codesign','--verify','--deep','--strict','--verbose=2',str(bundle)],check=True)
+          # Check all packaged Mach-O executables and libraries, excluding debug symbols.
+          magics = {bytes.fromhex(x) for x in ('cffaedfe','feedfacf','cefaedfe','feedface','cafebabe','cafebabf','bebafeca','bfbafeca')}
+          count = 0
+          for path in sorted(device.rglob('*')):
+              if path.is_symlink() or not path.is_file() or any(part.endswith('.dSYM') for part in path.parts): continue
+              with path.open('rb') as f: magic = f.read(4)
+              if magic not in magics: continue
+              subprocess.run(['codesign','--verify','--strict',str(path)],check=True)
+              count += 1
+              print('Verified Mach-O:',path.relative_to(device))
+          if count < 18: raise SystemExit(f'Unexpectedly few Mach-O files verified: {count}')
+          print(f'All {count} packaged Mach-O files verified locally. Firebase acceptance and execution are NOT verified.')
           PY
           } 2>&1 | tee firebase-report/validation.log
       - name: Package the XCTest ZIP for manual Firebase upload
@@ -119,7 +140,7 @@ jobs:
         run: |
           set -euo pipefail
           products="$RUNNER_TEMP/siderune-firebase-5901/Build/Products"
-          output="$GITHUB_WORKSPACE/firebase-output/Siderune-Firebase-XCTest-5901.zip"
+          output="$GITHUB_WORKSPACE/firebase-output/Siderune-Firebase-XCTest-5901-Hotfix1.zip"
           cd "$products"
           shopt -s nullglob
           runs=(*.xctestrun)
@@ -131,15 +152,15 @@ jobs:
       - name: Upload XCTest package
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-Firebase-XCTest-5901
-          path: firebase-output/Siderune-Firebase-XCTest-5901.zip
+          name: Siderune-Firebase-XCTest-5901-Hotfix1
+          path: firebase-output/Siderune-Firebase-XCTest-5901-Hotfix1.zip
           if-no-files-found: error
           retention-days: 7
       - name: Upload preparation diagnostics even on failure
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-Firebase-Preparation-Report
+          name: Siderune-Firebase-Preparation-Report-Hotfix1
           path: firebase-report/
           if-no-files-found: warn
           retention-days: 7
