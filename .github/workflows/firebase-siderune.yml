@@ -1,4 +1,4 @@
-name: Prepare Siderune Firebase XCTest (5901 Aegis Hotfix 1)
+name: Prepare Siderune Firebase XCTest (5902 Ascension)
 on:
   workflow_dispatch:
 permissions:
@@ -9,21 +9,21 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Verify and extract the Aegis baseline
+      - name: Verify and extract the Ascension baseline
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p firebase-report firebase-output
           {
-            archive=Siderune-V5.9.1-Native.zip
+            archive=Siderune-V5.9.2-Native.zip
             test -f "$archive" || { echo "Upload $archive to the repository root."; exit 1; }
             shasum -a 256 "$archive"
             unzip -tq "$archive"
             unzip -q "$archive"
-            test -f Siderune-V5.9.1-Native/project-qa.yml
+            test -f Siderune-V5.9.2-Native/project-qa.yml
             python3 - <<'PY'
           import pathlib, re
-          p = pathlib.Path('Siderune-V5.9.1-Native/QA/UITests/SentinelUITests.swift')
+          p = pathlib.Path('Siderune-V5.9.2-Native/QA/UITests/SentinelUITests.swift')
           expected = ['test01NavigationAndScreenshots','test02RoutineCompletionAndPersistence','test03PlannerCreateAndComplete','test04FocusStartPauseResumeDiscard','test05LanguageRoundTrip','test06NavigationPerformance']
           actual = re.findall(r'\bfunc\s+(test\w+)\s*\(',p.read_text())
           if sorted(actual) != sorted(expected): raise SystemExit(f'Unexpected test inventory: {actual}')
@@ -31,7 +31,7 @@ jobs:
           PY
           } 2>&1 | tee firebase-report/source.log
       - name: Generate existing QA project and record toolchain
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -43,13 +43,13 @@ jobs:
             xcodebuild -list -project Siderune.xcodeproj
           } 2>&1 | tee "$GITHUB_WORKSPACE/firebase-report/toolchain.log"
       - name: Build all six tests for physical arm64 iPhones
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         shell: bash
         run: |
           set -euo pipefail
           xcodebuild -project Siderune.xcodeproj -scheme SideruneQA \
             -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/siderune-firebase-5901" \
+            -derivedDataPath "$RUNNER_TEMP/siderune-firebase-5902" \
             -parallel-testing-enabled NO -enableCodeCoverage YES \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export PRODUCTS="$RUNNER_TEMP/siderune-firebase-5901/Build/Products"
+          export PRODUCTS="$RUNNER_TEMP/siderune-firebase-5902/Build/Products"
           {
             python3 - <<'PY'
           import os, pathlib, plistlib, re, subprocess
@@ -74,7 +74,7 @@ jobs:
           def info(bundle): return plistlib.loads((bundle/'Info.plist').read_bytes())
           for bundle, identifier in ((app,'com.siderune.personal.app'),(widget,'com.siderune.personal.app.focus')):
               d = info(bundle)
-              for key,value in [('CFBundleIdentifier',identifier),('CFBundleShortVersionString','5.9.1'),('CFBundleVersion','5901')]:
+              for key,value in [('CFBundleIdentifier',identifier),('CFBundleShortVersionString','5.9.2'),('CFBundleVersion','5902')]:
                   if d.get(key)!=value: raise SystemExit(f'{bundle.name}: {key}={d.get(key)!r}, expected {value}')
               if not (bundle/'PrivacyInfo.xcprivacy').is_file(): raise SystemExit(f'Missing privacy manifest: {bundle}')
           for bundle in (app, runner, widget, test, standalone_widget):
@@ -139,8 +139,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          products="$RUNNER_TEMP/siderune-firebase-5901/Build/Products"
-          output="$GITHUB_WORKSPACE/firebase-output/Siderune-Firebase-XCTest-5901-Hotfix1.zip"
+          products="$RUNNER_TEMP/siderune-firebase-5902/Build/Products"
+          output="$GITHUB_WORKSPACE/firebase-output/Siderune-Firebase-XCTest-5902-Hotfix1.zip"
           cd "$products"
           shopt -s nullglob
           runs=(*.xctestrun)
@@ -148,12 +148,12 @@ jobs:
           zip -q -r -y "$output" Debug-iphoneos "${runs[0]}"
           unzip -tq "$output" | tee "$GITHUB_WORKSPACE/firebase-report/zip-check.log"
           shasum -a 256 "$output" | tee "$GITHUB_WORKSPACE/firebase-report/package-sha256.txt"
-          echo 'Package prepared with experimental local ad hoc signatures. Firebase acceptance and physical tests remain unverified.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Package prepared with local ad hoc signatures (method passed for 5901). Firebase acceptance of this new build and physical tests remain unverified.' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload XCTest package
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-Firebase-XCTest-5901-Hotfix1
-          path: firebase-output/Siderune-Firebase-XCTest-5901-Hotfix1.zip
+          name: Siderune-Firebase-XCTest-5902-Hotfix1
+          path: firebase-output/Siderune-Firebase-XCTest-5902-Hotfix1.zip
           if-no-files-found: error
           retention-days: 7
       - name: Upload preparation diagnostics even on failure
