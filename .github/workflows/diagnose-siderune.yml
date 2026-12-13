@@ -1,4 +1,4 @@
-name: Diagnose Siderune (5902 Ascension Advanced Hotfix 1)
+name: Diagnose Siderune (5902 Ascension Advanced Hotfix 2)
 on:
   workflow_dispatch:
     inputs:
@@ -30,6 +30,30 @@ jobs:
           unzip -q Siderune-V5.9.2-Native.zip
           test -f Siderune-V5.9.2-Native/project-advanced.yml
           shasum -a 256 Siderune-V5.9.2-Native.zip > qa-advanced/source-sha256.txt
+      - name: Apply accessibility-only diagnostic patch
+        if: inputs.mode == 'accessibility'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, difflib
+          p = Path('Siderune-V5.9.2-Native/QA/AdvancedUITests/AscensionUITests.swift')
+          original = p.read_bytes()
+          expected = '6dc0c74e6660581d29331ccc61890c0195b2eda150cdf87c5cc5276a023d47e5'
+          if hashlib.sha256(original).hexdigest() != expected:
+              raise SystemExit('Advanced UI test source differs from the verified V5.9.2 baseline; refusing to patch.')
+          old = original.decode('utf-8')
+          start = old.index('    func testAccessibilityMainScreens() throws {')
+          end = old.index('    func testRepeatedNavigationAndRelaunch()', start)
+          replacement = '    // Audit the seven iOS categories individually. An incomplete audit remains a failure.\n    private func auditScreen(_ page: String) {\n        go(page)\n        capture("accessibility-\\(page)")\n        let categories: [(String, XCUIAccessibilityAuditType)] = [\n            ("contrast", .contrast),\n            ("elementDetection", .elementDetection),\n            ("hitRegion", .hitRegion),\n            ("sufficientElementDescription", .sufficientElementDescription),\n            ("dynamicType", .dynamicType),\n            ("textClipped", .textClipped),\n            ("trait", .trait)\n        ]\n        continueAfterFailure = true\n        for (name, auditType) in categories {\n            XCTContext.runActivity(named: "Accessibility: \\(page) / \\(name)") { _ in\n                do {\n                    try app.performAccessibilityAudit(for: auditType)\n                } catch {\n                    let failure = error as NSError\n                    if failure.domain == "com.apple.xcode.xctest.accessibilityAudit" && failure.code == -56 {\n                        XCTFail("INCOMPLETE accessibility audit: \\(page) / \\(name): \\(failure.localizedDescription)")\n                    } else {\n                        XCTFail("Accessibility audit error: \\(page) / \\(name): \\(error)")\n                    }\n                }\n            }\n        }\n    }\n    func testAccessibilityToday() { auditScreen("Today") }\n    func testAccessibilityPlan() { auditScreen("Plan") }\n    func testAccessibilityFocus() { auditScreen("Focus") }\n    func testAccessibilityAtlas() { auditScreen("Atlas") }\n    func testAccessibilityTools() { auditScreen("Tools") }\n'
+          new = old[:start] + replacement + old[end:]
+          p.write_text(new, encoding='utf-8')
+          report = Path('qa-advanced')
+          (report / 'accessibility-hotfix.diff').write_text(''.join(difflib.unified_diff(old.splitlines(True), new.splitlines(True), fromfile='original/AscensionUITests.swift', tofile='diagnostics/AscensionUITests.swift')), encoding='utf-8')
+          (report / 'accessibility-test-source.sha256').write_text(hashlib.sha256(p.read_bytes()).hexdigest() + '\n')
+          print('Applied accessibility-only test patch. All seven iOS audit categories remain required on each of five screens.')
+          PY
       - name: Install pinned prebuilt XcodeGen (no Homebrew source build)
         if: inputs.mode != 'static-analysis'
         timeout-minutes: 8
