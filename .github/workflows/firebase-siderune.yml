@@ -1,0 +1,145 @@
+name: Prepare Siderune Firebase XCTest (5901 Aegis)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  physical-package:
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract the Aegis baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p firebase-report firebase-output
+          {
+            archive=Siderune-V5.9.1-Native.zip
+            test -f "$archive" || { echo "Upload $archive to the repository root."; exit 1; }
+            shasum -a 256 "$archive"
+            unzip -tq "$archive"
+            unzip -q "$archive"
+            test -f Siderune-V5.9.1-Native/project-qa.yml
+            python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('Siderune-V5.9.1-Native/QA/UITests/SentinelUITests.swift')
+          expected = ['test01NavigationAndScreenshots','test02RoutineCompletionAndPersistence','test03PlannerCreateAndComplete','test04FocusStartPauseResumeDiscard','test05LanguageRoundTrip','test06NavigationPerformance']
+          actual = re.findall(r'\bfunc\s+(test\w+)\s*\(',p.read_text())
+          if sorted(actual) != sorted(expected): raise SystemExit(f'Unexpected test inventory: {actual}')
+          print('Existing six tests:', *actual, sep='\n')
+          PY
+          } 2>&1 | tee firebase-report/source.log
+      - name: Generate existing QA project and record toolchain
+        working-directory: Siderune-V5.9.1-Native
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+            xcodegen generate --spec project-qa.yml
+            xcodebuild -version
+            xcodebuild -showsdks
+            xcodebuild -list -project Siderune.xcodeproj
+          } 2>&1 | tee "$GITHUB_WORKSPACE/firebase-report/toolchain.log"
+      - name: Build all six tests for physical arm64 iPhones
+        working-directory: Siderune-V5.9.1-Native
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project Siderune.xcodeproj -scheme SideruneQA \
+            -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/siderune-firebase-5901" \
+            -parallel-testing-enabled NO -enableCodeCoverage YES \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build-for-testing 2>&1 | tee "$GITHUB_WORKSPACE/firebase-report/xcodebuild.log"
+      - name: Validate physical build and attempt credential-free signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PRODUCTS="$RUNNER_TEMP/siderune-firebase-5901/Build/Products"
+          {
+            python3 - <<'PY'
+          import os, pathlib, plistlib, re, subprocess
+          products = pathlib.Path(os.environ['PRODUCTS'])
+          device = products/'Debug-iphoneos'
+          app = device/'Siderune.app'
+          runner = device/'SideruneUITests-Runner.app'
+          widget = app/'PlugIns/SideruneFocus.appex'
+          test = runner/'PlugIns/SideruneUITests.xctest'
+          for bundle in (app, runner, widget, test):
+              if not bundle.is_dir(): raise SystemExit(f'Missing required bundle: {bundle}')
+          def info(bundle): return plistlib.loads((bundle/'Info.plist').read_bytes())
+          for bundle, identifier in ((app,'com.siderune.personal.app'),(widget,'com.siderune.personal.app.focus')):
+              d = info(bundle)
+              for key,value in [('CFBundleIdentifier',identifier),('CFBundleShortVersionString','5.9.1'),('CFBundleVersion','5901')]:
+                  if d.get(key)!=value: raise SystemExit(f'{bundle.name}: {key}={d.get(key)!r}, expected {value}')
+              if not (bundle/'PrivacyInfo.xcprivacy').is_file(): raise SystemExit(f'Missing privacy manifest: {bundle}')
+          for bundle in (app, runner, widget, test):
+              exe = bundle/info(bundle)['CFBundleExecutable']
+              arch = subprocess.check_output(['lipo','-archs',str(exe)],text=True).split()
+              platform = subprocess.check_output(['xcrun','vtool','-show-build',str(exe)],text=True)
+              if 'arm64' not in arch or not re.search(r'\bplatform\s+IOS\b',platform,re.I) or 'IOSSIMULATOR' in platform.upper():
+                  raise SystemExit(f'Not a physical iOS arm64 binary: {exe}\n{platform}')
+              print(bundle.name, arch, platform)
+          if not (app/'Web/index.html').is_file(): raise SystemExit('Missing workspace web resources')
+          runs = list(products.glob('*.xctestrun'))
+          if len(runs)!=1: raise SystemExit(f'Expected one xctestrun, found {runs}')
+          run = runs[0]
+          config = plistlib.loads(run.read_bytes())
+          def dicts(x):
+              if isinstance(x,dict):
+                  yield x
+                  for v in x.values(): yield from dicts(v)
+              elif isinstance(x,list):
+                  for v in x: yield from dicts(v)
+          test_configs = [d for d in dicts(config) if 'TestBundlePath' in d and 'SideruneUITests' in str(d['TestBundlePath'])]
+          if not test_configs: raise SystemExit('SideruneUITests is missing from the generated xctestrun')
+          for d in test_configs:
+              if d.get('SkipTestIdentifiers') or d.get('OnlyTestIdentifiers'):
+                  raise SystemExit('Unexpected test selection; expected all six tests')
+              if not d.get('IsUITestBundle'): raise SystemExit('Expected an XCTest UI test bundle')
+              print('Test bundle:',d['TestBundlePath'])
+          print('Test configuration:',run.name)
+          # A local ad hoc signature is not a provisioning profile and cannot authorize installation.
+          # Firebase must accept and re-sign the package itself; this is an experimental probe only.
+          # Sign inside-out; no private keys, profiles, Apple credentials or special entitlements.
+          for root in (app, runner):
+              nested = [p for p in root.rglob('*') if not p.is_symlink() and ((p.is_dir() and p.suffix in {'.framework','.appex','.xctest','.app','.xpc'}) or (p.is_file() and p.suffix=='.dylib'))]
+              for code in sorted(nested,key=lambda p:len(p.parts),reverse=True)+[root]:
+                  subprocess.run(['codesign','--force','--sign','-','--timestamp=none',str(code)],check=True)
+              subprocess.run(['codesign','--verify','--deep','--strict','--verbose=2',str(root)],check=True)
+              subprocess.run(['codesign','-dv','--verbose=2',str(root)],check=True)
+          print('Local bundle checks passed. Firebase acceptance and execution are NOT verified.')
+          PY
+          } 2>&1 | tee firebase-report/validation.log
+      - name: Package the XCTest ZIP for manual Firebase upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          products="$RUNNER_TEMP/siderune-firebase-5901/Build/Products"
+          output="$GITHUB_WORKSPACE/firebase-output/Siderune-Firebase-XCTest-5901.zip"
+          cd "$products"
+          shopt -s nullglob
+          runs=(*.xctestrun)
+          [[ ${#runs[@]} -eq 1 ]]
+          zip -q -r -y "$output" Debug-iphoneos "${runs[0]}"
+          unzip -tq "$output" | tee "$GITHUB_WORKSPACE/firebase-report/zip-check.log"
+          shasum -a 256 "$output" | tee "$GITHUB_WORKSPACE/firebase-report/package-sha256.txt"
+          echo 'Package prepared with experimental local ad hoc signatures. Firebase acceptance and physical tests remain unverified.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload XCTest package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Siderune-Firebase-XCTest-5901
+          path: firebase-output/Siderune-Firebase-XCTest-5901.zip
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload preparation diagnostics even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Siderune-Firebase-Preparation-Report
+          path: firebase-report/
+          if-no-files-found: warn
+          retention-days: 7
