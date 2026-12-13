@@ -1,4 +1,4 @@
-name: Build Siderune IPA (5901 Aegis)
+name: Build Siderune IPA (5902 Ascension)
 on:
   workflow_dispatch:
 permissions:
@@ -10,26 +10,27 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Extract V5.9.1 native project
+      - name: Extract V5.9.2 native project
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          archives=(Siderune-V5.9.1-Native.zip)
+          archives=(Siderune-V5.9.2-Native.zip)
           if [[ ${#archives[@]} -ne 1 ]]; then
-            echo 'Upload Siderune-V5.9.1-Native.zip to repository root.'
+            echo 'Upload Siderune-V5.9.2-Native.zip to repository root.'
             exit 1
           fi
           unzip -q "${archives[0]}"
-          test -f Siderune-V5.9.1-Native/Siderune.xcodeproj/project.pbxproj
+          test -f Siderune-V5.9.2-Native/Siderune.xcodeproj/project.pbxproj
       - name: Audit release source and assets
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: |
           python3 Tests/eternity580-release-audit.py
           python3 Tests/aegis591-audit.py
+          python3 Tests/ascension592-audit.py
       - name: Test all JavaScript regression suites
         timeout-minutes: 5
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -41,42 +42,42 @@ jobs:
             node "$test_file"
           done
       - name: Eternity Hotfix 1 version label compiler regression
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: python3 Tests/eternity580-hotfix1-regression.py
       - name: Task editor compiler regression
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: python3 Tests/task-editor4955-hotfix.py
       - name: Oracle command and snapshot compiler regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: python3 Tests/oracle510-diagnostic.py
       - name: Timer compiler regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: python3 Tests/timer510-hotfix.py
       - name: Harmony native services diagnostics
         timeout-minutes: 5
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: python3 Tests/harmony520-diagnostic.py
       - name: Rune language settings regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: python3 Tests/rune530-regression.py
       - name: Global app language regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: python3 Tests/app-language530-regression.py
       - name: Harmony reliability regression
         timeout-minutes: 5
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: python3 Tests/harmony540-regression.py
       - name: Nexus shortcut and task export diagnostics
         timeout-minutes: 5
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         run: python3 Tests/nexus560-regression.py
       - name: Native Swift diagnostics (bounded)
         timeout-minutes: 20
-        working-directory: Siderune-V5.9.1-Native
+        working-directory: Siderune-V5.9.2-Native
         shell: bash
         run: |
           set -euo pipefail
@@ -149,7 +150,7 @@ jobs:
           xcodebuild -version
           set +e
           xcodebuild \
-            -project Siderune-V5.9.1-Native/Siderune.xcodeproj \
+            -project Siderune-V5.9.2-Native/Siderune.xcodeproj \
             -scheme Siderune \
             -configuration Release \
             -sdk iphoneos \
@@ -170,7 +171,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-V5901-compiler-log
+          name: Siderune-V5902-compiler-log
           path: ${{ runner.temp }}/siderune-xcodebuild.log
           if-no-files-found: ignore
       - name: Package unsigned IPA
@@ -344,7 +345,7 @@ jobs:
           for bundle, identifier in zip(bundles, expected):
               info = plistlib.loads((bundle/'Info.plist').read_bytes())
               assert info['CFBundleIdentifier'] == identifier, f'Unexpected bundle ID: {bundle}'
-              assert info['CFBundleShortVersionString'] == '5.9.1' and info['CFBundleVersion'] == '5901', f'Incorrect release metadata: {bundle}'
+              assert info['CFBundleShortVersionString'] == '5.9.2' and info['CFBundleVersion'] == '5902', f'Incorrect release metadata: {bundle}'
               manifest = plistlib.loads((bundle/'PrivacyInfo.xcprivacy').read_bytes())
               assert manifest['NSPrivacyTracking'] is False, f'Unexpected privacy declaration: {bundle}'
               binary = bundle/info['CFBundleExecutable']
@@ -376,7 +377,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-IPA-V5901
+          name: Siderune-IPA-V5902
           path: Siderune.ipa
           compression-level: 0
           if-no-files-found: error
