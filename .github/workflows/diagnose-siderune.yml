@@ -1,4 +1,4 @@
-name: Diagnose Siderune (5902 Ascension Advanced)
+name: Diagnose Siderune (5902 Ascension Advanced Hotfix 1)
 on:
   workflow_dispatch:
     inputs:
@@ -7,11 +7,16 @@ on:
         type: choice
         options: [accessibility, address-sanitizer, thread-sanitizer, strict-concurrency, static-analysis, leaks]
         default: accessibility
+      runner:
+        description: macOS runner (Intel default to avoid ARM64 capacity issues)
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
 permissions:
   contents: read
 jobs:
   advanced:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     env:
       MODE: ${{ inputs.mode }}
@@ -25,14 +30,47 @@ jobs:
           unzip -q Siderune-V5.9.2-Native.zip
           test -f Siderune-V5.9.2-Native/project-advanced.yml
           shasum -a 256 Siderune-V5.9.2-Native.zip > qa-advanced/source-sha256.txt
+      - name: Install pinned prebuilt XcodeGen (no Homebrew source build)
+        if: inputs.mode != 'static-analysis'
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            version=2.49.0
+            checksum=ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+            tool_dir="$(mktemp -d "$RUNNER_TEMP/xcodegen.XXXXXX")"
+            archive="$tool_dir/xcodegen.zip"
+            curl --fail --location --silent --show-error --retry 2 --connect-timeout 20 --max-time 90 --output "$archive" "https://github.com/yonaskolb/XcodeGen/releases/download/$version/xcodegen.zip"
+            printf '%s  %s\n' "$checksum" "$archive" | shasum -a 256 -c -
+            mkdir -p "$tool_dir/release"
+            ditto -x -k "$archive" "$tool_dir/release"
+            # Keep the release's original directory structure for its bundled resources.
+            tool="$(find "$tool_dir/release" -type f -name xcodegen -perm -111 -print -quit)"
+            test -n "$tool" || { echo 'Precompiled XcodeGen executable not found'; exit 1; }
+            file "$tool"
+            host_arch="$(uname -m)"
+            tool_archs="$(lipo "$tool" -archs)"
+            echo "Runner architecture: $host_arch; XcodeGen architectures: $tool_archs"
+            case " $tool_archs " in
+              *" $host_arch "*) ;;
+              *) echo "Precompiled XcodeGen lacks $host_arch support"; exit 1 ;;
+            esac
+            "$tool" --version | tee "$GITHUB_WORKSPACE/qa-advanced/xcodegen-version.txt"
+            grep -F "$version" "$GITHUB_WORKSPACE/qa-advanced/xcodegen-version.txt"
+            printf '%s\n' "$(dirname "$tool")" >> "$GITHUB_PATH"
+          } 2>&1 | tee qa-advanced/xcodegen-install.log
       - name: Generate advanced QA project
+        if: inputs.mode != 'static-analysis'
+        timeout-minutes: 5
         working-directory: Siderune-V5.9.2-Native
         run: |
           set -euo pipefail
-          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          xcodegen --version
           xcodegen generate --spec project-advanced.yml
           xcodebuild -version | tee ../qa-advanced/xcode-version.txt
       - name: Static lint and secret scan
+        timeout-minutes: 20
         if: inputs.mode == 'static-analysis'
         working-directory: Siderune-V5.9.2-Native
         run: |
