@@ -1,4 +1,4 @@
-name: Test Siderune (5900 Sentinel QA)
+name: Test Siderune (5901 Aegis QA)
 on:
   workflow_dispatch:
 permissions:
@@ -15,7 +15,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: unzip -q Siderune-V5.9-Native.zip
+      - name: Verify and extract source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qa-logic
+          { test -f Siderune-V5.9.1-Native.zip || { echo 'Upload Siderune-V5.9.1-Native.zip to the repository root with this exact filename.'; exit 1; }; unzip -tq Siderune-V5.9.1-Native.zip; unzip -q Siderune-V5.9.1-Native.zip; } 2>&1 | tee qa-logic/source.log
       - name: Install browser dependencies
         shell: bash
         run: |
@@ -23,12 +28,12 @@ jobs:
           mkdir -p qa-logic
           { python -m pip install 'playwright==1.56.0'; python -m playwright install --with-deps chromium; } 2>&1 | tee qa-logic/dependencies.log
       - name: Run logic and browser suites
-        working-directory: Siderune-V5.9-Native
+        working-directory: Siderune-V5.9.1-Native
         run: python QA/run_logic.py --output ../qa-logic --browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Siderune-Sentinel-Logic-Report
+          name: Siderune-Aegis-Logic-Report
           path: qa-logic/
           if-no-files-found: warn
   simulator:
@@ -36,11 +41,14 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - name: Verify and extract source
+        shell: bash
+        run: |
+          set -euo pipefail
           mkdir -p qa-native
-          unzip -q Siderune-V5.9-Native.zip
+          { test -f Siderune-V5.9.1-Native.zip || { echo 'Upload Siderune-V5.9.1-Native.zip to the repository root with this exact filename.'; exit 1; }; unzip -tq Siderune-V5.9.1-Native.zip; unzip -q Siderune-V5.9.1-Native.zip; } 2>&1 | tee qa-native/source.log
       - name: Generate QA-only Xcode project
-        working-directory: Siderune-V5.9-Native
+        working-directory: Siderune-V5.9.1-Native
         run: |
           set -euo pipefail
           if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
@@ -65,7 +73,7 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as f: f.write('QA_DEVICE='+selected[-1]+'\n')
           PY
       - name: Run native UI tests
-        working-directory: Siderune-V5.9-Native
+        working-directory: Siderune-V5.9.1-Native
         run: |
           set -euo pipefail
           xcrun simctl shutdown "$QA_DEVICE" || true
@@ -96,7 +104,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Siderune-Sentinel-Native-Report
+          name: Siderune-Aegis-Native-Report
           path: qa-native/
           if-no-files-found: warn
   release-qa-gate:
