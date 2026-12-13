@@ -1,0 +1,128 @@
+name: Diagnose Siderune (5902 Ascension Advanced)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run one diagnostic mode at a time to conserve GitHub minutes'
+        type: choice
+        options: [accessibility, address-sanitizer, thread-sanitizer, strict-concurrency, static-analysis, leaks]
+        default: accessibility
+permissions:
+  contents: read
+jobs:
+  advanced:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract verified source
+        run: |
+          set -euo pipefail
+          mkdir -p qa-advanced
+          unzip -tq Siderune-V5.9.2-Native.zip
+          unzip -q Siderune-V5.9.2-Native.zip
+          test -f Siderune-V5.9.2-Native/project-advanced.yml
+          shasum -a 256 Siderune-V5.9.2-Native.zip > qa-advanced/source-sha256.txt
+      - name: Generate advanced QA project
+        working-directory: Siderune-V5.9.2-Native
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          xcodegen generate --spec project-advanced.yml
+          xcodebuild -version | tee ../qa-advanced/xcode-version.txt
+      - name: Static lint and secret scan
+        if: inputs.mode == 'static-analysis'
+        working-directory: Siderune-V5.9.2-Native
+        run: |
+          set -euo pipefail
+          if ! command -v swiftlint >/dev/null; then brew install swiftlint; fi
+          if ! command -v gitleaks >/dev/null; then brew install gitleaks; fi
+          swiftlint version > ../qa-advanced/swiftlint-version.txt
+          gitleaks version > ../qa-advanced/gitleaks-version.txt
+          # Report lint debt; do not rewrite the legacy source wholesale.
+          set +e
+          swiftlint lint --reporter json --quiet > ../qa-advanced/swiftlint.json 2> ../qa-advanced/swiftlint.stderr.log
+          lint_rc=$?
+          gitleaks dir App --redact=100 --report-format json --report-path ../qa-advanced/gitleaks-app.json > ../qa-advanced/gitleaks-app.log 2>&1
+          app_rc=$?
+          gitleaks dir Shared --redact=100 --report-format json --report-path ../qa-advanced/gitleaks-shared.json > ../qa-advanced/gitleaks-shared.log 2>&1
+          shared_rc=$?
+          gitleaks dir Widget --redact=100 --report-format json --report-path ../qa-advanced/gitleaks-widget.json > ../qa-advanced/gitleaks-widget.log 2>&1
+          widget_rc=$?
+          set -e
+          printf 'SwiftLint exit %s; Gitleaks app/shared/widget %s/%s/%s\n' "$lint_rc" "$app_rc" "$shared_rc" "$widget_rc" | tee ../qa-advanced/static-status.txt
+          [[ "$lint_rc" == 0 && "$app_rc" == 0 && "$shared_rc" == 0 && "$widget_rc" == 0 ]]
+      - name: Select installed disposable simulator
+        if: inputs.mode != 'static-analysis'
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > qa-advanced/devices.json
+          python3 - <<'PY'
+          import json, os, re
+          choices=[]
+          for runtime,devices in json.load(open('qa-advanced/devices.json'))['devices'].items():
+              m=re.search(r'iOS-(\d+)(?:-(\d+))?',runtime)
+              if not m or int(m[1])<17: continue
+              for d in devices:
+                  if d.get('isAvailable') and d['name'].startswith('iPhone'):
+                      choices.append((int(m[1]),int(m[2] or 0),'Pro' in d['name'] and 'Max' not in d['name'],d['name'],d['udid']))
+          if not choices: raise SystemExit('No compatible simulator')
+          with open(os.environ['GITHUB_ENV'],'a') as f: f.write('QA_DEVICE='+max(choices)[-1]+'\n')
+          PY
+      - name: Run requested native diagnostic
+        if: inputs.mode != 'static-analysis'
+        working-directory: Siderune-V5.9.2-Native
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun simctl shutdown "$QA_DEVICE" || true
+          xcrun simctl erase "$QA_DEVICE"
+          xcrun simctl boot "$QA_DEVICE"
+          xcrun simctl bootstatus "$QA_DEVICE" -b
+          common=(-project Siderune.xcodeproj -scheme SideruneQA -configuration Debug -destination "platform=iOS Simulator,id=$QA_DEVICE" -derivedDataPath "$RUNNER_TEMP/ascension-advanced" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
+          args=()
+          case "$MODE" in
+            accessibility) args=(-only-testing:SideruneUITests/AscensionUITests) ;;
+            address-sanitizer) args=(-enableAddressSanitizer YES -only-testing:SideruneUITests/AscensionUITests/testRepeatedNavigationAndRelaunch -only-testing:SideruneUITests/SentinelUITests/test02RoutineCompletionAndPersistence) ;;
+            thread-sanitizer) args=(-enableThreadSanitizer YES -only-testing:SideruneUITests/AscensionUITests/testRepeatedNavigationAndRelaunch -only-testing:SideruneUITests/SentinelUITests/test04FocusStartPauseResumeDiscard) ;;
+            strict-concurrency)
+              xcodebuild "${common[@]}" SWIFT_STRICT_CONCURRENCY=complete build 2>&1 | tee ../qa-advanced/xcodebuild.log
+              exit 0 ;;
+            leaks)
+              args=(-only-testing:SideruneUITests/AscensionUITests/testRepeatedNavigationAndRelaunch) ;;
+            *) exit 2 ;;
+          esac
+          xcodebuild "${common[@]}" "${args[@]}" -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 -resultBundlePath "$GITHUB_WORKSPACE/qa-advanced/Advanced.xcresult" test 2>&1 | tee ../qa-advanced/xcodebuild.log
+          if [[ "$MODE" == leaks ]]; then
+            # Separate post-test live process probe; not proof of absence of leaks in earlier sessions.
+            app="$RUNNER_TEMP/ascension-advanced/Build/Products/Debug-iphonesimulator/Siderune.app"
+            xcrun simctl install "$QA_DEVICE" "$app"
+            launch=$(xcrun simctl launch "$QA_DEVICE" com.siderune.personal.app)
+            pid=${launch##*: }; [[ "$pid" =~ ^[0-9]+$ ]]
+            sleep 15
+            /usr/bin/leaks "$pid" 2>&1 | tee ../qa-advanced/leaks.log
+          fi
+      - name: Export diagnostics
+        if: always()
+        run: |
+          mkdir -p qa-advanced
+          result=qa-advanced/Advanced.xcresult
+          if [[ -d "$result" ]]; then
+            xcrun xcresulttool get test-results summary --path "$result" --format json > qa-advanced/summary.json || rm -f qa-advanced/summary.json
+            xcrun xcresulttool export attachments --path "$result" --output-path qa-advanced/attachments || true
+          fi
+          if [[ -f qa-advanced/xcodebuild.log ]]; then
+            python3 Siderune-V5.9.2-Native/QA/native_findings.py qa-advanced/xcodebuild.log qa-advanced/compiler-findings.json || true
+          fi
+          if [[ -n "${QA_DEVICE:-}" ]]; then
+            xcrun simctl shutdown "$QA_DEVICE" || true
+          fi
+          echo "Advanced mode: $MODE. Review findings; a successful build is not zero warnings or a release certification." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Siderune-Ascension-Advanced-${{ inputs.mode }}
+          path: qa-advanced/
+          if-no-files-found: error
