@@ -1,4 +1,4 @@
-name: Prepare Siderune Firebase XCTest (5902 Ascension Hotfix 2)
+name: Prepare Siderune Firebase XCTest (5902 Ascension Hotfix 3)
 on:
   workflow_dispatch:
 permissions:
@@ -48,7 +48,13 @@ jobs:
             tool="$(find "$tool_dir/release" -type f -name xcodegen -perm -111 -print -quit)"
             test -n "$tool" || { echo 'Precompiled XcodeGen executable not found'; exit 1; }
             file "$tool"
-            lipo -verify_arch "$(uname -m)" "$tool"
+            host_arch="$(uname -m)"
+            tool_archs="$(lipo "$tool" -archs)"
+            echo "Runner architecture: $host_arch; XcodeGen architectures: $tool_archs"
+            case " $tool_archs " in
+              *" $host_arch "*) ;;
+              *) echo "Precompiled XcodeGen lacks $host_arch support"; exit 1 ;;
+            esac
             "$tool" --version | tee "$GITHUB_WORKSPACE/firebase-report/xcodegen-version.txt"
             grep -F "$version" "$GITHUB_WORKSPACE/firebase-report/xcodegen-version.txt"
             printf '%s\n' "$(dirname "$tool")" >> "$GITHUB_PATH"
@@ -164,7 +170,7 @@ jobs:
         run: |
           set -euo pipefail
           products="$RUNNER_TEMP/siderune-firebase-5902/Build/Products"
-          output="$GITHUB_WORKSPACE/firebase-output/Siderune-Firebase-XCTest-5902-Hotfix2.zip"
+          output="$GITHUB_WORKSPACE/firebase-output/Siderune-Firebase-XCTest-5902-Hotfix3.zip"
           cd "$products"
           shopt -s nullglob
           runs=(*.xctestrun)
@@ -176,15 +182,15 @@ jobs:
       - name: Upload XCTest package
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-Firebase-XCTest-5902-Hotfix2
-          path: firebase-output/Siderune-Firebase-XCTest-5902-Hotfix2.zip
+          name: Siderune-Firebase-XCTest-5902-Hotfix3
+          path: firebase-output/Siderune-Firebase-XCTest-5902-Hotfix3.zip
           if-no-files-found: error
           retention-days: 7
       - name: Upload preparation diagnostics even on failure
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Siderune-Firebase-Preparation-Report-5902-Hotfix2
+          name: Siderune-Firebase-Preparation-Report-5902-Hotfix3
           path: firebase-report/
           if-no-files-found: warn
           retention-days: 7
