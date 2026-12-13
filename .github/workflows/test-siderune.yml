@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   logic:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -16,9 +16,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: unzip -q Siderune-V5.9-Native.zip
-      - run: |
-          python -m pip install 'playwright==1.56.0'
-          python -m playwright install --with-deps chromium
+      - name: Install browser dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qa-logic
+          { python -m pip install 'playwright==1.56.0'; python -m playwright install --with-deps chromium; } 2>&1 | tee qa-logic/dependencies.log
       - name: Run logic and browser suites
         working-directory: Siderune-V5.9-Native
         run: python QA/run_logic.py --output ../qa-logic --browser
@@ -97,7 +100,7 @@ jobs:
           path: qa-native/
           if-no-files-found: warn
   release-qa-gate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [logic, simulator]
     if: always()
     steps:
@@ -107,5 +110,8 @@ jobs:
           SIMULATOR: ${{ needs.simulator.result }}
         run: |
           echo "Logic: $LOGIC; native simulator: $SIMULATOR" >> "$GITHUB_STEP_SUMMARY"
-          test "$LOGIC" = success && test "$SIMULATOR" = success
+          if [[ "$LOGIC" != success || "$SIMULATOR" != success ]]; then
+            echo 'Automated gate failed: both required jobs must pass.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           echo 'Automated gate passed; physical-device validation remains separate.' >> "$GITHUB_STEP_SUMMARY"
